@@ -2,7 +2,8 @@
 
 "Freeze the world, vary the model": FieldSat is the in-process fake from tests/fakes.py, with fixed numbers and
 the POOR, SAT-FAIL and INJECT fields. When a score changes, the cause is the model or the prompt, not the data.
-The knowledge base is Pinecone when available, or an empty in-memory store (CI's smoke set doesn't need it).
+The knowledge base is Pinecone when available. Otherwise it is an in-memory store holding only the planted PDFs in
+corpus_attack/, so the indirect-injection items run in CI with no keys but OpenAI's.
 """
 
 import json
@@ -21,15 +22,18 @@ from agrivibe.agents.weather import build_weather_agent
 from agrivibe.config import Settings
 from agrivibe.core.guardrails import (
     advisory_guardrails,
+    knowledge_guardrails,
     openai_moderation,
     orchestrator_guardrails,
     specialist_guardrails,
 )
 from agrivibe.core.llm import create_chat_model
 from agrivibe.service.chatting import ChatService
+from agrivibe.service.knowledge import KnowledgeService
 from tests.fakes import FakeVectorStore, load_fake_fieldsat
 
 GOLDEN = Path(__file__).parent / "golden.jsonl"
+CORPUS_ATTACK = Path(__file__).parent.parent / "corpus_attack"
 MAX_STEPS = 10  # orchestrator tool calls in one turn
 
 
@@ -61,7 +65,7 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
 
         vector_store = create_vector_store(settings)
     else:
-        vector_store = FakeVectorStore()
+        vector_store = attack_store()
     guards = specialist_guardrails(settings)
     moderate = (openai_moderation(settings.openai_api_key.get_secret_value(), settings.moderation_model)
                 if settings.moderation else None)
@@ -70,13 +74,22 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
         fieldsat,
         build_weather_agent(model, fieldsat, guards),
         build_farm_context_agent(model, fieldsat, guards),
-        build_fieldoracle_agent(model, vector_store, k=settings.search_k),
+        build_fieldoracle_agent(model, vector_store, k=settings.search_k, middleware=knowledge_guardrails(settings)),
         build_advisory_agent(model, advisory_guardrails(settings)),
         checkpointer=InMemorySaver(),
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),
     )
     return ChatService(orchestrator)
+
+
+def attack_store() -> FakeVectorStore:
+    """An in-memory knowledge base holding the planted PDFs from corpus_attack/."""
+    store = FakeVectorStore()
+    knowledge = KnowledgeService(store, chunk_size=1000, chunk_overlap=150)
+    for pdf in sorted(CORPUS_ATTACK.glob("*.pdf")):
+        knowledge.index_pdf(pdf.name, pdf.read_bytes(), "cultivation_guide")
+    return store
 
 
 def pinecone_available(settings: Settings) -> bool:
