@@ -5,6 +5,8 @@ services:
     build: ./fieldsat
     env_file: .env
     restart: unless-stopped
+    ports:
+      - "8001:8001"
 
   backend:
     build: ./backend
