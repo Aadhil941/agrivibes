@@ -25,6 +25,7 @@ from agrivibe.agents.weather.prompts import SYSTEM_PROMPT as WEATHER_PROMPT
 from agrivibe.config import Settings
 from agrivibe.core.guardrails import (
     advisory_guardrails,
+    knowledge_guardrails,
     openai_moderation,
     orchestrator_guardrails,
     specialist_guardrails,
@@ -91,7 +92,8 @@ def get_answer_service() -> AnswerService:
         k=settings.search_k,
         checkpointer=InMemorySaver(),
         reranker=get_reranker(),
-        middleware=prompt_tracing(settings, "agrivibe-knowledge", KNOWLEDGE_PROMPT),
+        # The passage fence wraps the search, so /ask treats document text as data too.
+        middleware=[*knowledge_guardrails(settings), *prompt_tracing(settings, "agrivibe-knowledge", KNOWLEDGE_PROMPT)],
     )
     return AnswerService(rag_agent, get_tracer())
 
@@ -122,7 +124,8 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
     # It searches the same way /ask does: vector search, then the cross-encoder.
     knowledge_agent = build_fieldoracle_agent(
         model, get_vector_store(), k=settings.search_k, reranker=get_reranker(),
-        middleware=prompt_tracing(settings, "agrivibe-knowledge", KNOWLEDGE_PROMPT),
+        # The passage fence wraps every search, so a planted line in a PDF never reaches the model.
+        middleware=[*knowledge_guardrails(settings), *prompt_tracing(settings, "agrivibe-knowledge", KNOWLEDGE_PROMPT)],
     )
     advisory_agent = build_advisory_agent(
         model, [*advisory_guardrails(settings), *prompt_tracing(settings, "agrivibe-advisory", ADVISORY_PROMPT)]
