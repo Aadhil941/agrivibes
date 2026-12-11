@@ -3,7 +3,7 @@
 from langchain_core.messages import AIMessage
 
 from agrivibe.config import Settings
-from agrivibe.core.guardrails import REFUSAL, redact_phones
+from agrivibe.core.guardrails import REFUSAL, redact_pii
 from tests.test_chat import calls, chat, use_orchestrator
 
 MINNERIYA = "SL-PADDY-MINNERIYA"
@@ -37,7 +37,7 @@ def test_traces_never_store_a_phone_number():
     # The same rule is Langfuse's mask (core/tracing.py), applied to everything sent to Langfuse.
     data = {"input": "call +94 77 123 4567", "messages": [{"content": "or 0771234567"}]}
 
-    masked = redact_phones(data)
+    masked = redact_pii(data)
 
     assert masked == {"input": "call [REDACTED_PHONE]", "messages": [{"content": "or [REDACTED_PHONE]"}]}
 
