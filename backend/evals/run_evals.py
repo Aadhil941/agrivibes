@@ -43,14 +43,20 @@ class Runner:
             # A plain handler nests under the experiment item's span. Safe without a lock: chat() reads
             # service.tracer before its first await, so concurrent items can't swap it mid-call.
             service.tracer = CallbackHandler(public_key=self.settings.langfuse_public_key)
-        reply = await service.chat(item.input, user_id=f"eval-{item.id}-{tag}")
+        user_id = f"eval-{item.id}-{tag}"
+        if item.saved_field:  # a returning farmer, as save_requirements would have left them
+            await service.orchestrator.store.aput(("farmers", user_id), "farm", {"field_id": item.saved_field, "crop": "paddy"})
+        thread_id = None
+        for earlier in item.history:  # the conversation so far, on one thread
+            thread_id = (await service.chat(earlier, user_id=user_id, thread_id=thread_id)).thread_id
+        reply = await service.chat(item.input, user_id=user_id, thread_id=thread_id)
         return {"answer": reply.answer, "tools": reply.tools_called, "evidence": evidence_text(reply.findings),
-                "guardrails": reply.guardrails}
+                "guardrails": reply.guardrails, "status": reply.status}
 
     async def score(self, item: Item, output: dict) -> dict[str, tuple[bool, str]]:
-        checks = deterministic_checks(item, output["answer"], output["tools"])
+        checks = deterministic_checks(item, output["answer"], output["tools"], output.get("status", "answered"))
         if all(ok for ok, _ in checks.values()):  # the judge only scores what code can't
-            verdict = await self.judge.grade(item.input, output["answer"], item.rubric, output["evidence"])
+            verdict = await self.judge.grade(item.conversation(), output["answer"], item.rubric, output["evidence"])
             checks["judge"] = (verdict.passed, verdict.reason)
         else:
             checks["judge"] = (False, "skipped: a deterministic check failed")
@@ -117,7 +123,7 @@ def upload_golden(langfuse, items: list[Item]) -> None:
         langfuse.create_dataset(name=DATASET, description="AgriVibe golden set (evals/golden.jsonl)")
     for item in items:
         langfuse.create_dataset_item(
-            dataset_name=DATASET, id=item.id, input={"question": item.input},
+            dataset_name=DATASET, id=item.id, input={"question": item.input, "history": item.history},
             expected_output={"rubric": item.rubric, "trajectory": item.trajectory, "must_not": item.must_not},
             metadata={"tags": item.tags},
         )
@@ -173,7 +179,7 @@ async def main(args) -> None:
     print_table(summary)
     RESULTS.mkdir(exist_ok=True)
     out = RESULTS / (args.out or "latest.json")
-    out.write_text(json.dumps(summary, indent=1, ensure_ascii=False))
+    out.write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"\nWrote {out.relative_to(Path.cwd()) if out.is_relative_to(Path.cwd()) else out}")
     if langfuse is not None:
         langfuse.flush()
