@@ -3,6 +3,7 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
 
+from agrivibe.agents.orchestrator.ask_first import AskFirst, build_intake_agent
 from agrivibe.agents.orchestrator.memory import AgriVibeState, FarmerContext, remember_the_farm
 from agrivibe.agents.orchestrator.prompts import SYSTEM_PROMPT
 from agrivibe.agents.orchestrator.tools import make_specialist_tools, save_requirements
@@ -19,6 +20,7 @@ def build_orchestrator(
     checkpointer: Checkpointer = None,
     store: BaseStore | None = None,
     guardrails=(),
+    intake_model: BaseChatModel | None = None,
 ):
     """Builds the orchestrator: the one agent the farmer talks to.
 
@@ -37,6 +39,8 @@ def build_orchestrator(
             farmer can ask follow-up questions.
         store: Long-term memory shared by every thread. Holds each farmer's saved field.
         guardrails: Middleware that runs before the rest (Lesson 3): moderation, PII redaction, call limits.
+        intake_model: Turns on Ask First (ask_first.py): this model reads each request, and the farmer is
+            asked for a missing field or problem before any specialist runs. None turns it off.
 
     Returns:
         A compiled agent graph. Run it with `ainvoke`, a `thread_id` and a `FarmerContext`.
@@ -46,11 +50,12 @@ def build_orchestrator(
         save_requirements,
         *make_specialist_tools(weather_agent, farm_context_agent, knowledge_agent, advisory_agent),
     ]
+    ask_first = [AskFirst(build_intake_agent(intake_model))] if intake_model is not None else []
     return create_agent(
         model,
         tools=tools,
         system_prompt=fieldsat.prompt(SYSTEM_PROMPT),
-        middleware=[*guardrails, remember_the_farm],
+        middleware=[*guardrails, *ask_first, remember_the_farm],
         state_schema=AgriVibeState,
         context_schema=FarmerContext,
         checkpointer=checkpointer,

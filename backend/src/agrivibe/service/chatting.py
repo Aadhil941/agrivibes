@@ -64,8 +64,9 @@ class ChatService:
             trace_id, tracer = self.observability.new_trace()
         events = start_recording()  # guardrails and tool errors append here during the run
         result = await self.orchestrator.ainvoke(
-            # The empty findings clear the last question's evidence (see merge_findings).
-            {"messages": [{"role": "user", "content": message}], "findings": {}},
+            # The empty findings clear the last question's evidence (see merge_findings), and the cleared
+            # clarification means a question shows up only on the turn that asked it (Ask First).
+            {"messages": [{"role": "user", "content": message}], "findings": {}, "clarification": None},
             run_config("chat", thread_id, tracer, user_id, self.tags),
             context=FarmerContext(user_id=user_id),
         )
@@ -73,10 +74,13 @@ class ChatService:
             self.observability.record_events(trace_id, events)
         # The last line of defence for personal details. The models never saw the numbers (PIIMiddleware),
         # but the response echoes the farmer's message, and an answer could still carry one.
+        question = result.get("clarification")
         return ChatResponse(
             message=redact_pii(message),
             user_id=user_id,
             thread_id=thread_id,
+            status="needs_clarification" if question else "answered",
+            question=question,
             answer=redact_pii(result["messages"][-1].text),
             tools_called=tools_called(current_turn(result["messages"])),
             requirements=result.get("requirements"),
