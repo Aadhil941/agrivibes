@@ -36,12 +36,12 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
     """Builds the real agents, each with a scripted model, and puts them behind POST /chat.
 
     Pass `settings` to add the guardrails those settings ask for (Lesson 3), and `moderate`
-    to stand in for the moderation model.
+    to stand in for the moderation model. Scripting an "intake" model turns on Ask First.
 
     Returns the orchestrator and the scripted models by name, so a test can read what
     each model was sent.
     """
-    names = ["orchestrator", "weather", "farm_context", "knowledge", "advisory"]
+    names = ["orchestrator", "weather", "farm_context", "knowledge", "advisory", "intake"]
     models = {name: ScriptedChatModel(replies=list(replies.get(name, []))) for name in names}
     fieldsat = asyncio.run(load_fake_fieldsat())
     specialist_guards = specialist_guardrails(settings) if settings else []
@@ -56,6 +56,7 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
         checkpointer=InMemorySaver(),
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate) if settings else [],
+        intake_model=models["intake"] if "intake" in replies else None,
     )
     service = ChatService(agent)
     app.dependency_overrides[get_chat_service] = lambda: service
