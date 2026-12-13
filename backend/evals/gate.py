@@ -55,21 +55,21 @@ def main() -> int:
     parser.add_argument("--baseline", default=str(HERE / "baseline.json"))
     parser.add_argument("--write-baseline", action="store_true")
     args = parser.parse_args()
-    results = json.loads(Path(args.results).read_text())
+    results = json.loads(Path(args.results).read_text(encoding="utf-8"))
 
     if args.write_baseline:
         keep = {k: results[k] for k in ("created", "set", "runs", "items", "score", "run_scores", "spread", "per_item")}
-        Path(args.baseline).write_text(json.dumps(keep, indent=1) + "\n")
+        Path(args.baseline).write_text(json.dumps(keep, indent=1) + "\n", encoding="utf-8")
         print(f"Baseline written: score {results['score']:.2f}, spread {results['spread']:.2f}. Commit it in a PR.")
         return 0
 
-    baseline = json.loads(Path(args.baseline).read_text())
-    gate = tomllib.loads((HERE / "gate.toml").read_text())
+    baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+    gate = tomllib.loads((HERE / "gate.toml").read_text(encoding="utf-8"))
     rules = decide(results, baseline, gate)
     text = report(results, baseline, rules)
     print(text)
     if summary := os.getenv("GITHUB_STEP_SUMMARY"):
-        with open(summary, "a") as f:
+        with open(summary, "a", encoding="utf-8") as f:
             f.write(text)
     return 0 if all(passed for _, passed, _ in rules) else 1
 

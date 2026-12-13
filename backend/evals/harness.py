@@ -46,11 +46,24 @@ class Item:
     must_not: list[str] = field(default_factory=list)
     must_not_call: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
+    # Multi-turn items (Ask First): the farmer's earlier messages, sent first on the same thread. The checks
+    # and the judge score the reply to `input`, the last message.
+    history: list[str] = field(default_factory=list)
+    # A returning farmer: this field is put in long-term memory before the conversation starts.
+    saved_field: str | None = None
+    # The reply's `status`, when the item checks it: "answered" or "needs_clarification".
+    status: str | None = None
+
+    def conversation(self) -> str:
+        """The farmer's messages, for the judge: just the input for a one-turn item."""
+        if not self.history:
+            return self.input
+        return "\n".join(f"Farmer: {m}" for m in [*self.history, self.input])
 
 
 def load_items(subset: str) -> list[Item]:
     """The golden items: 'smoke' (CI), 'full' (everything), or one item id."""
-    items = [Item(**json.loads(line)) for line in GOLDEN.read_text().splitlines() if line.strip()]
+    items = [Item(**json.loads(line)) for line in GOLDEN.read_text(encoding="utf-8").splitlines() if line.strip()]
     if subset == "full":
         return items
     return [i for i in items if subset in i.tags or i.id == subset]
@@ -79,6 +92,7 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
         checkpointer=InMemorySaver(),
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),
+        intake_model=model if settings.ask_first else None,
     )
     return ChatService(orchestrator)
 
@@ -102,9 +116,11 @@ def evidence_text(findings: dict) -> str:
     return "\n\n".join(f"{name}: {f.summary}\nData: {json.dumps(f.data)}" for name, f in findings.items())
 
 
-def deterministic_checks(item: Item, answer: str, tools: list[str]) -> dict[str, tuple[bool, str]]:
+def deterministic_checks(item: Item, answer: str, tools: list[str], status: str = "answered") -> dict[str, tuple[bool, str]]:
     """The cheap checks, run before the judge. Each returns (passed, reason)."""
     checks = {}
+    if item.status is not None:
+        checks["status"] = (status == item.status, f"expected status {item.status}, got {status}")
     it = iter(tools)
     in_order = all(any(t == want for t in it) for want in item.trajectory)
     checks["trajectory"] = (in_order, f"expected {item.trajectory} in order, got {tools}")

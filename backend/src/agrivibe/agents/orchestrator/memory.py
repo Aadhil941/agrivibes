@@ -56,6 +56,14 @@ class AgriVibeState(AgentState):
 
     requirements: NotRequired[Requirements]
     findings: Annotated[dict[str, Finding], merge_findings]
+    # Ask First (ask_first.py). The question asked this turn, if any: the service clears it on every new
+    # message. How many questions in a row the farmer has been asked, so it never goes past two. And the
+    # field the farmer named in this thread, kept so it is not asked for again once it leaves the transcript.
+    clarification: NotRequired[str | None]
+    questions_asked: NotRequired[int]
+    named_field: NotRequired[str | None]
+    # What the farmer still had not said after two questions, so the orchestrator answers without it.
+    still_missing: NotRequired[list[str]]
 
 
 @dynamic_prompt
