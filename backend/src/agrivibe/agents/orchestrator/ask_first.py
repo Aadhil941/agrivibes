@@ -65,9 +65,11 @@ kind:
 field: the field the farmer named anywhere in the conversation, as they wrote it, for example "Minneriya" \
 or "SL-PADDY-MINNERIYA". null if they never named one. "my field" is not a name.
 
-problem: for a decision, what it is about beyond the bare action: the pest, disease or weed, or what they \
-want to apply, for example "leaf blast", "brown planthopper", "weeds", "fungicide" or "urea top dressing". \
-null if they only named an action, such as "spray", with nothing to spray for.
+problem: for a decision, what it is about: the pest, disease or weed, or what they want to apply, for \
+example "leaf blast", "brown planthopper", "weeds", "fungicide" or "urea top dressing". Fertilising, \
+irrigating, planting and harvesting already say what the decision is about: use the action itself, for \
+example "fertiliser" for "Should I fertilise?". null only for spraying or treating with nothing named to \
+spray or treat for, such as "Should I spray?".
 
 Classify the latest request. When the latest message only answers AgriVibe's question, the request is \
 still the one that question was about, and the answer adds a detail."""
