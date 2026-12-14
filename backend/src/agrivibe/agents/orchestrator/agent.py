@@ -8,6 +8,7 @@ from agrivibe.agents.orchestrator.memory import AgriVibeState, FarmerContext, re
 from agrivibe.agents.orchestrator.prompts import SYSTEM_PROMPT
 from agrivibe.agents.orchestrator.tools import make_specialist_tools, save_requirements
 from agrivibe.core.mcp import FieldSat, pick_tools
+from agrivibe.core.todays_date import TodaysDate
 
 
 def build_orchestrator(
@@ -42,6 +43,8 @@ def build_orchestrator(
         intake_model: Turns on Ask First (ask_first.py): this model reads each request, and the farmer is
             asked for a missing field or problem before any specialist runs. None turns it off.
 
+    Every model call is told today's date (core/todays_date.py), so dates in the evidence can be compared with it.
+
     Returns:
         A compiled agent graph. Run it with `ainvoke`, a `thread_id` and a `FarmerContext`.
     """
@@ -55,7 +58,7 @@ def build_orchestrator(
         model,
         tools=tools,
         system_prompt=fieldsat.prompt(SYSTEM_PROMPT),
-        middleware=[*guardrails, *ask_first, remember_the_farm],
+        middleware=[*guardrails, *ask_first, remember_the_farm, TodaysDate()],
         state_schema=AgriVibeState,
         context_schema=FarmerContext,
         checkpointer=checkpointer,

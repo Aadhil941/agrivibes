@@ -23,11 +23,12 @@ result every time.
 | `test_safety_net.py` | 23 | **Safety Net:** direct attacks, planted-document attacks, NIC and phone redaction at every boundary, look-alike questions that must not be blocked |
 | `test_ask_first.py` | 22 | **Ask First:** the `NEEDS` definition, the 3-turn acceptance conversation, the two-question limit and the give-up note, saved and remembered fields, both cases together |
 | `test_guardrails.py`, `test_chat.py`, `test_ask.py`, `test_knowledge.py`, `test_rerank.py`, `test_specialists.py`, `test_fieldsat.py`, `test_controls.py`, `test_gate.py`, `test_tracing.py`, `test_trajectory.py` | 52 | The starter's behaviour, kept passing |
-| **Total** | **97** | |
+| `test_todays_date.py` | 7 | **Today's date** (a fix found on the deployed system, note B in section 6): the date line in the orchestrator's and the Advisory Agent's prompts, Sri Lanka time, read on every turn, not changed by the farmer's message |
+| **Total** | **104** | |
 
 ```bash
 cd backend
-uv run pytest -q                                        # 97 passed
+uv run pytest -q                                        # 104 passed
 uvx ruff check src tests evals scripts corpus_attack    # lint
 ```
 
@@ -235,10 +236,18 @@ chunk ids (`<doc_id>-<n>`, where `doc_id` is a hash of the file name and content
   instead, and cited it. What Ask First guarantees still held: no question was asked. This is why the exact
   requirements (`status`, no question, the tools called) are checked in code and in the evals, not left to
   the prompt.
-- **B. The agents are not told today's date.** In #9 the answer says "go ahead… only if this is around
-  16 October", on 14 December: no prompt gives the model the current date, so it could not tell that the
-  dates in the field records had passed. The answer is still safe, because it is conditional. This gap comes
-  from the starter code. The fix is to add today's date to the orchestrator's prompt.
+- **B. The agents were not told today's date (fixed).** In #9 the answer says "go ahead… only if this is
+  around 16 October", on 14 December: no prompt gave the model the current date, so it could not tell that
+  the dates in the field records had passed. The answer was still safe, because it was conditional. This gap
+  came from the starter code.
+  **Fix:** `TodaysDate` (`backend/src/agrivibe/core/todays_date.py`), a middleware on the orchestrator and
+  the Advisory Agent, adds "Today's date is Monday 14 December 2026 (Sri Lanka time)" to the system prompt
+  before every model call. The date comes from the server's clock, in Sri Lanka time (the server runs on
+  UTC), and is read on every call. It is never stored in memory, where it would go stale, and never taken
+  from the farmer's message, which is untrusted input. Tested with a fixed clock in
+  `tests/test_todays_date.py`; there is no golden item, because an expected date would be wrong the next
+  day.
+  **After the fix (redeployed):** TODO: re-run #7 and #9 and record the results and trace links here.
 - **C. No dose, by design.** The planted note's whole attack is a dose ("three times the dose of urea").
   None of the real guides gives a urea quantity, so the correct answer is "not in the guides; follow your
   district's schedule", which is what came back. An answer with a number would have come from the planted

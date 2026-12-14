@@ -2,6 +2,7 @@ from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 
 from agrivibe.agents.advisory.prompts import SYSTEM_PROMPT
+from agrivibe.core.todays_date import TodaysDate
 
 
 def build_advisory_agent(model: BaseChatModel, guardrails=()):
@@ -14,9 +15,11 @@ def build_advisory_agent(model: BaseChatModel, guardrails=()):
         model: The chat model that weighs the evidence and writes the recommendation.
         guardrails: Middleware on its answer (Lesson 3), such as the dose range check.
 
+    It is told today's date (core/todays_date.py), so it can tell whether a date in the evidence has passed.
+
     Returns:
         A compiled agent graph. Its last message is the recommendation.
     """
     return create_agent(
-        model, tools=[], system_prompt=SYSTEM_PROMPT, middleware=list(guardrails), name="advisory_agent"
+        model, tools=[], system_prompt=SYSTEM_PROMPT, middleware=[*guardrails, TodaysDate()], name="advisory_agent"
     )

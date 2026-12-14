@@ -115,7 +115,7 @@ AGRIVIBE_BACKEND_MODE=lesson2 uv run python app.py
 ## Tests and evaluation
 
 ```bash
-cd backend && uv run pytest        # 97 tests with fake models: no keys, no network
+cd backend && uv run pytest        # 104 tests with fake models: no keys, no network
 cd frontend && uv run pytest
 cd fieldsat && uv run pytest
 ```
