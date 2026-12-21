@@ -218,6 +218,7 @@ used in the next one. To show the "Which field is this about?" question again, r
 | 504 Gateway Timeout on long answers | Nginx's default 60 s timeout | `proxy_read_timeout 300s` (step 6) |
 | Answers say weather and satellite data failed | FieldSat is stopped or unhealthy | `docker compose start fieldsat`, then `docker ps` until it is healthy |
 | A container stays `(unhealthy)` | Usually a missing key in `.env` | `docker compose logs <service>` |
+| Every chat answers "No answer this time… (HTTP 500)"; the backend log shows `403 model_not_found` | The OpenAI project behind the key no longer allows the model (happened on 18 December 2026). The key itself still works: a bad key gives 401, an empty budget 429 | Set `CHAT_MODEL` and `JUDGE_MODEL` in `.env` to a model the project allows, then `docker compose up -d --force-recreate backend`. No code change or rebuild |
 
 ## Security notes
 
