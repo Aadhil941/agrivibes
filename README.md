@@ -6,6 +6,10 @@ guides) and gives one grounded recommendation.
 
 **Deployed:** http://43.204.17.42 (AWS EC2, see [docs/deployment.md](docs/deployment.md))
 
+**Demo video:** ▶️ [Watch the demo](https://drive.google.com/file/d/1PLT345M46yWhw7bzm_nVazUJ89zUqebe/view?usp=sharing).
+It shows Ask First and the Safety Net on the deployed system, a failure scenario (FieldSat stopped) and
+Langfuse traces.
+
 This fork adds two extensions to the starter:
 
 1. **Safety Net**: refuses prompt-injection attempts, removes instructions planted in documents, and hides
